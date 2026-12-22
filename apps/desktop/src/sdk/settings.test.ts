@@ -133,6 +133,29 @@ describe('host.settings', () => {
     expect($chatTextScale.get()).toBe(110)
   })
 
+  it('persists and publishes the new-chat docking choice, rejecting non-booleans', () => {
+    const key = 'dock-new-chat-composer.v1'
+    const listener = vi.fn()
+    const unsubscribe = host.settings.subscribe(key, listener)
+
+    try {
+      expect(listener).toHaveBeenLastCalledWith(false)
+      host.settings.set(key, true)
+      expect(host.settings.get(key)).toBe(true)
+      expect(listener).toHaveBeenLastCalledWith(true)
+      expect(localStorage.getItem(`hermes.desktop.${key}`)).toBe('true')
+      const setUnchecked = host.settings.set as (key: string, value: unknown) => void
+      for (const invalid of ['false', 0, null]) {
+        expect(() => setUnchecked(key, invalid)).toThrow(`Invalid value for desktop setting: ${key}`)
+      }
+      expect(host.settings.get(key)).toBe(true)
+      expect(listener).toHaveBeenCalledTimes(2)
+    } finally {
+      unsubscribe()
+      host.settings.set(key, false)
+    }
+  })
+
   it('rejects keys and values outside the public allowlist', () => {
     expect(() => (host.settings.get as (key: string) => unknown)('pluginDecisions.v2')).toThrow(
       'Unsupported desktop setting: pluginDecisions.v2'

@@ -22,6 +22,7 @@ import { $chatTextScale, CHAT_TEXT_SCALE_PRESETS, setChatTextScale } from '@/sto
 import { $composerAutopredict, setComposerAutopredict } from '@/store/composer-autopredict'
 import { $composerPopoutGesturesEnabled, setComposerPopoutGesturesEnabled } from '@/store/composer-popout'
 import { $desktopMetricsGate } from '@/store/desktop-metrics'
+import { $dockNewChatComposer, setDockNewChatComposer } from '@/store/dock-new-chat-composer'
 import { $edgeHoverReveal, setEdgeHoverReveal } from '@/store/edge-hover-reveal'
 import { $embedAllowed, $embedMode, clearEmbedAllowed, type EmbedMode, setEmbedMode } from '@/store/embed-consent'
 import { recordIaAction } from '@/store/ia-metrics'
@@ -1198,6 +1199,21 @@ function WelcomeScreenRow({ copy }: RowProps) {
   )
 }
 
+function DockNewChatComposerRow({ copy }: { copy: AppearanceAdvancedCopy['dockNewChatComposer'] }) {
+  const [label, description] = copy
+  const docked = useStore($dockNewChatComposer)
+
+  return (
+    <ToggleRow
+      checked={docked}
+      description={description}
+      id={settingElementId(ids.dockNewChatComposer)}
+      label={label}
+      onChange={setDockNewChatComposer}
+    />
+  )
+}
+
 function ModelPricingRow({ copy }: RowProps) {
   const { t } = useI18n()
   const a = t.settings.appearance
@@ -1439,6 +1455,7 @@ export function AppearanceAdvancedSettings() {
           <ThreadTimelineRow copy={copy.timeline} />
           <ModelPricingRow copy={copy.pricing} />
           <WelcomeScreenRow copy={copy.welcome} />
+          {portal && <DockNewChatComposerRow copy={copy.dockNewChatComposer} />}
         </SettingsCard>
       </SettingsGroup>
 

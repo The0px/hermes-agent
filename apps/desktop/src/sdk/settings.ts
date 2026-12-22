@@ -3,6 +3,7 @@ import type { ReadableAtom } from 'nanostores'
 import { $backdrop, setBackdrop } from '@/store/backdrop'
 import { $chatTextScale, CHAT_TEXT_SCALE_PRESETS, type ChatTextScale, setChatTextScale } from '@/store/chat-text-scale'
 import { $composerPopoutGesturesEnabled, setComposerPopoutGesturesEnabled } from '@/store/composer-popout'
+import { $dockNewChatComposer, setDockNewChatComposer } from '@/store/dock-new-chat-composer'
 import { $introSplash, setIntroSplash } from '@/store/intro-splash'
 import { $reasoningCollapsedByDefault, setReasoningCollapsedByDefault } from '@/store/reasoning-disclosure'
 import { $sessionListDensity, type SessionListDensity, setSessionListDensity } from '@/store/session-list-density'
@@ -12,6 +13,7 @@ export interface DesktopSettingValues {
   'backdrop.v1': boolean
   chatTextScale: ChatTextScale
   'composerPopout.gesturesEnabled': boolean
+  'dock-new-chat-composer.v1': boolean
   'intro-splash.v1': boolean
   'reasoning.collapsedByDefault': boolean
   sessionListDensity: SessionListDensity
@@ -59,6 +61,7 @@ const settingBindings = {
     setComposerPopoutGesturesEnabled,
     isBoolean
   ),
+  'dock-new-chat-composer.v1': bindSetting($dockNewChatComposer, setDockNewChatComposer, isBoolean),
   'intro-splash.v1': bindSetting($introSplash, setIntroSplash, isBoolean),
   'reasoning.collapsedByDefault': bindSetting($reasoningCollapsedByDefault, setReasoningCollapsedByDefault, isBoolean),
   sessionListDensity: bindSetting($sessionListDensity, setSessionListDensity, isSessionListDensity),

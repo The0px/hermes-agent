@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { en } from '@/i18n/en'
+import { desktopSettings } from '@/sdk/settings'
 import { $backdrop, setBackdrop } from '@/store/backdrop'
 import { $chatTextScale, CHAT_TEXT_SCALE_PRESETS, setChatTextScale } from '@/store/chat-text-scale'
 import { $composerAutopredict, setComposerAutopredict } from '@/store/composer-autopredict'
@@ -107,6 +108,23 @@ describe('Appearance overview composer autopredict', () => {
 })
 
 describe('Appearance overview flattened settings', () => {
+  it('uses the same new-chat docking preference as the SDK', () => {
+    renderOverview()
+    const toggle = screen.getByRole('switch', { name: 'Dock composer in new chats' })
+    const key = 'dock-new-chat-composer.v1'
+
+    try {
+      expect(toggle.getAttribute('aria-checked')).toBe('false')
+      fireEvent.click(toggle)
+      expect(desktopSettings.get(key)).toBe(true)
+      expect(localStorage.getItem(`hermes.desktop.${key}`)).toBe('true')
+      act(() => desktopSettings.set(key, false))
+      expect(toggle.getAttribute('aria-checked')).toBe('false')
+    } finally {
+      act(() => desktopSettings.set(key, false))
+    }
+  })
+
   it('shows Text, Chat, Layout and this-device groups and their controls on first render', () => {
     const { container } = renderOverview()
     const { groups } = appearanceAdvancedCopy('en')

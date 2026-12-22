@@ -1,6 +1,7 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 
+import { setDockNewChatComposer } from '@/store/dock-new-chat-composer'
 import { $guidanceLedger } from '@/store/guidance-ledger'
 import { holdPrompt, takeHeldPrompt } from '@/store/held-prompt'
 import { $shellChoice } from '@/store/shell-variant'
@@ -12,6 +13,7 @@ import { useChatLanding, useComposerLanding } from './landing'
 
 afterEach(() => {
   cleanup()
+  setDockNewChatComposer(false)
   $guidanceLedger.set({})
   $shellChoice.set(null)
 })
@@ -26,13 +28,19 @@ it('centers normal-shell drafts, preserving classic and onboarding', () => {
 
   expect(result.current.intro).toEqual({ personality: 'friendly', seed: 3 })
   act(() => $shellChoice.set(true))
-  expect(result.current).toEqual({ centered: true, intro: undefined })
+  expect(result.current).toMatchObject({ centered: true, intro: undefined })
+  expect(result.current.surfaceAttributes['data-chat-composer-docked']).toBeUndefined()
+  act(() => setDockNewChatComposer(true))
+  expect(result.current.surfaceAttributes).toEqual({ 'data-chat-landing': true, 'data-chat-composer-docked': '' })
   rerender({ draft: true, onboarding: true, setup: false })
   expect(result.current.centered).toBe(false)
+  expect(result.current.surfaceAttributes['data-chat-composer-docked']).toBeUndefined()
   rerender({ draft: true, onboarding: false, setup: true })
   expect(result.current.centered).toBe(false)
+  expect(result.current.surfaceAttributes['data-chat-composer-docked']).toBeUndefined()
   rerender({ draft: false, onboarding: false, setup: false })
-  expect(result.current).toEqual({ centered: false, intro: undefined })
+  expect(result.current).toMatchObject({ centered: false, intro: undefined })
+  expect(result.current.surfaceAttributes['data-chat-composer-docked']).toBeUndefined()
 })
 
 it('gives the composer no ideas to point at while a held message takes the new chat’s landing', () => {

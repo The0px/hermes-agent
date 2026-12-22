@@ -4,6 +4,7 @@ import { type ReactNode, useMemo } from 'react'
 import { LandingGreeting } from '@/app/discovery/starter-ideas'
 import { $introHoldsThread } from '@/components/onboarding/first-run/intro'
 import { useStoreSelector } from '@/lib/use-session-slice'
+import { $dockNewChatComposer } from '@/store/dock-new-chat-composer'
 import { $introView } from '@/store/onboarding-intro'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
 import { usePortalShell } from '@/store/shell-variant'
@@ -32,8 +33,14 @@ export function useChatLanding(
 ) {
   const enabled = usePortalShell()
   const centered = enabled && showIntro && !onboarding && !setup
+  const docked = useStore($dockNewChatComposer) && centered && isMainWindow()
 
-  return { centered, intro: showIntro && !centered ? { personality, seed } : undefined }
+  return {
+    centered,
+    intro: showIntro && !centered ? { personality, seed } : undefined,
+    // Keep the welcome and empty-stage identity even when the editor docks.
+    surfaceAttributes: { 'data-chat-landing': centered, 'data-chat-composer-docked': docked ? '' : undefined }
+  }
 }
 
 interface ComposerLanding {

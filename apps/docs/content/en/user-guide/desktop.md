@@ -54,6 +54,12 @@ The redesigned workspace is the default for both new and existing installations,
 navigation rail beside New session, pinned chats, and chats nested under their agents.
 The layout does not require the Hermes Portal skin: your saved skin, including custom skins,
 and light/dark/system appearance continue to apply independently of the layout.
+
+In **Settings → Appearance → Layout**, turn on **Dock composer in new chats**
+to keep the message box at the bottom of a new chat. With the switch off, the
+app centers it on the welcome screen when there is room. Existing conversations
+and floating composers are unchanged.
+
 The rail opens Chats, Agent settings (the existing Agents view), Capabilities,
 Library (Artifacts), and Routines (Scheduled jobs). Capabilities opens the existing page
 for Skills, Connectors, Plugins, and Tools. The gear at the bottom opens an index of existing settings and utilities;

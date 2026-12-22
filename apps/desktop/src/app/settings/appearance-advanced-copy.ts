@@ -21,6 +21,7 @@ export interface AppearanceAdvancedCopy {
   timeline: Row
   pricing: Row
   welcome: Row
+  dockNewChatComposer: Row
 }
 
 const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
@@ -40,7 +41,11 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     readingWidth: ['Reading width', 'How wide chat messages and the composer stretch on large monitors.'],
     timeline: ['Thread timeline', 'Navigation bars along the right edge of a conversation.'],
     pricing: ['Model pricing', 'Show per-million-token prices in the model picker.'],
-    welcome: ['Welcome screen', 'Wordmark and prompt on an empty chat.']
+    welcome: ['Welcome screen', 'Wordmark and prompt on an empty chat.'],
+    dockNewChatComposer: [
+      'Dock composer in new chats',
+      'Keep the message box at the bottom instead of centering it when there’s room.'
+    ]
   },
   fr: {
     groups: { text: 'Texte', chat: 'Discussion', layout: 'Disposition', device: 'Cet appareil' },
@@ -70,7 +75,11 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     readingWidth: ['Largeur de lecture', 'Largeur maximale des messages et de la zone de saisie sur grand écran.'],
     timeline: ['Chronologie du fil', 'Barres de navigation le long du bord droit d’une conversation.'],
     pricing: ['Tarifs des modèles', 'Affiche les prix par million de jetons dans le sélecteur de modèle.'],
-    welcome: ['Écran d’accueil', 'Logo et invite sur une discussion vide.']
+    welcome: ['Écran d’accueil', 'Logo et invite sur une discussion vide.'],
+    dockNewChatComposer: [
+      'Ancrer la saisie dans les nouvelles discussions',
+      'Garde la zone de saisie en bas au lieu de la centrer lorsque l’espace le permet.'
+    ]
   },
   de: {
     groups: { text: 'Text', chat: 'Chat', layout: 'Layout', device: 'Dieses Gerät' },
@@ -94,7 +103,11 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     readingWidth: ['Lesebreite', 'Wie breit Nachrichten und Eingabefeld auf großen Monitoren werden.'],
     timeline: ['Verlaufsleiste', 'Navigationsbalken am rechten Rand einer Unterhaltung.'],
     pricing: ['Modellpreise', 'Preise pro Million Token in der Modellauswahl anzeigen.'],
-    welcome: ['Begrüßungsbildschirm', 'Wortmarke und Eingabe in einem leeren Chat.']
+    welcome: ['Begrüßungsbildschirm', 'Wortmarke und Eingabe in einem leeren Chat.'],
+    dockNewChatComposer: [
+      'Eingabefeld in neuen Chats unten halten',
+      'Das Eingabefeld bleibt unten, auch wenn genug Platz zum Zentrieren ist.'
+    ]
   },
   es: {
     groups: { text: 'Texto', chat: 'Chat', layout: 'Diseño', device: 'Este dispositivo' },
@@ -121,7 +134,11 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     readingWidth: ['Ancho de lectura', 'Qué tanto se expanden los mensajes y el editor en monitores grandes.'],
     timeline: ['Línea de tiempo del hilo', 'Barras de navegación en el borde derecho de una conversación.'],
     pricing: ['Precios de modelos', 'Muestra precios por millón de tokens en el selector de modelo.'],
-    welcome: ['Pantalla de bienvenida', 'Logotipo e indicación en un chat vacío.']
+    welcome: ['Pantalla de bienvenida', 'Logotipo e indicación en un chat vacío.'],
+    dockNewChatComposer: [
+      'Fijar el cuadro de mensaje en chats nuevos',
+      'Mantiene el cuadro de mensaje abajo aunque haya espacio para centrarlo.'
+    ]
   },
   ja: {
     groups: { text: 'テキスト', chat: 'チャット', layout: 'レイアウト', device: 'このデバイス' },
@@ -139,7 +156,11 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     readingWidth: ['表示幅', '広い画面でチャット本文と入力欄をどこまで広げるか。'],
     timeline: ['スレッドのタイムライン', '会話の右端に表示されるナビゲーションバーです。'],
     pricing: ['モデルの料金', 'モデル選択に100万トークンあたりの料金を表示します。'],
-    welcome: ['ようこそ画面', '空のチャットに表示するロゴと入力の案内です。']
+    welcome: ['ようこそ画面', '空のチャットに表示するロゴと入力の案内です。'],
+    dockNewChatComposer: [
+      '新規チャットの入力欄を下部に固定',
+      '中央に配置できる広さでも、入力欄を画面下部に表示します。'
+    ]
   },
   zh: {
     groups: { text: '文字', chat: '对话', layout: '布局', device: '此设备' },
@@ -157,7 +178,8 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     readingWidth: ['阅读宽度', '在大屏幕上对话消息与输入框可展开的宽度。'],
     timeline: ['对话时间线', '对话右侧边缘的导航条。'],
     pricing: ['模型价格', '在模型选择器中显示每百万 token 的价格。'],
-    welcome: ['欢迎界面', '空白对话中的标志和提示。']
+    welcome: ['欢迎界面', '空白对话中的标志和提示。'],
+    dockNewChatComposer: ['将新对话的输入框固定在底部', '即使空间足够居中显示，也将输入框保留在底部。']
   },
   'zh-hant': {
     groups: { text: '文字', chat: '對話', layout: '版面配置', device: '此裝置' },
@@ -175,7 +197,8 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     readingWidth: ['閱讀寬度', '在大螢幕上對話訊息與輸入框可展開的寬度。'],
     timeline: ['對話時間軸', '對話右側邊緣的導覽列。'],
     pricing: ['模型價格', '在模型選擇器中顯示每百萬 token 的價格。'],
-    welcome: ['歡迎畫面', '空白對話中的標誌與提示。']
+    welcome: ['歡迎畫面', '空白對話中的標誌與提示。'],
+    dockNewChatComposer: ['將新對話的輸入框固定在底部', '即使空間足以置中顯示，也將輸入框保留在底部。']
   },
   ru: {
     groups: { text: 'Текст', chat: 'Чат', layout: 'Расположение', device: 'Это устройство' },
@@ -193,7 +216,11 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     readingWidth: ['Ширина чтения', 'Насколько широко раскрываются сообщения и поле ввода на больших экранах.'],
     timeline: ['Шкала беседы', 'Панели навигации у правого края беседы.'],
     pricing: ['Цены моделей', 'Показывать цены за миллион токенов в выборе модели.'],
-    welcome: ['Экран приветствия', 'Логотип и подсказка в пустом чате.']
+    welcome: ['Экран приветствия', 'Логотип и подсказка в пустом чате.'],
+    dockNewChatComposer: [
+      'Закреплять поле ввода внизу новых чатов',
+      'Поле ввода остаётся внизу, даже если его можно разместить по центру.'
+    ]
   },
   ar: {
     groups: { text: 'النص', chat: 'المحادثة', layout: 'التخطيط', device: 'هذا الجهاز' },
@@ -211,7 +238,11 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     readingWidth: ['عرض القراءة', 'مدى اتساع رسائل المحادثة ومربع الإدخال على الشاشات الكبيرة.'],
     timeline: ['الخط الزمني للمحادثة', 'أشرطة التنقل على الحافة اليمنى للمحادثة.'],
     pricing: ['أسعار النماذج', 'يعرض الأسعار لكل مليون رمز في منتقي النموذج.'],
-    welcome: ['شاشة الترحيب', 'الشعار والتلميح في محادثة فارغة.']
+    welcome: ['شاشة الترحيب', 'الشعار والتلميح في محادثة فارغة.'],
+    dockNewChatComposer: [
+      'تثبيت حقل الكتابة أسفل المحادثات الجديدة',
+      'يبقى حقل الكتابة في الأسفل حتى عند توفر مساحة لعرضه في المنتصف.'
+    ]
   }
 }
 

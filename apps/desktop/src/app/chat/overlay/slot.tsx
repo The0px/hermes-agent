@@ -52,7 +52,9 @@ function Layer({ elements, items, session }: Omit<LayerProps, 'host' | 'anchor'>
   useLayoutEffect(() => {
     const observer = new MutationObserver(measure)
     observer.observe(dock, { attributeFilter: ['data-thread-scrolled-up'] })
-    observer.observe(elements.surface, { attributeFilter: ['data-chat-empty-owned', 'data-chat-landing'] })
+    observer.observe(elements.surface, {
+      attributeFilter: ['data-chat-composer-docked', 'data-chat-empty-owned', 'data-chat-landing']
+    })
     return () => observer.disconnect()
   }, [dock, elements.surface, measure])
   if (!geometry) {

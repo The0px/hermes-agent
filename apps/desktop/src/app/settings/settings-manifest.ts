@@ -123,6 +123,12 @@ export const SETTINGS_MANIFEST = {
       'introSplash',
       'welcome'
     ),
+    dockNewChatComposer: {
+      available: portal => portal,
+      copy: (_t, _portal, locale) => advancedRowCopy('dockNewChatComposer', locale),
+      keywords: ['new chat', 'empty chat', 'composer', 'dock', 'position', 'center'],
+      subpage: 'general'
+    },
     modelPricing: redesignedAppearanceSetting(
       'general',
       ['price', 'cost', 'tokens', 'model picker', 'cache'],

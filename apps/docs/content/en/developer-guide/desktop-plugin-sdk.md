@@ -2154,6 +2154,7 @@ type DesktopSettingValues = {
   'backdrop.v1': boolean
   chatTextScale: 90 | 100 | 110 | 125 | 150 | 175 // percent; Appearance → Chat Text Size
   'composerPopout.gesturesEnabled': boolean
+  'dock-new-chat-composer.v1': boolean
   'intro-splash.v1': boolean
   'reasoning.collapsedByDefault': boolean
   sessionListDensity: 'compact' | 'comfortable' | 'detailed'
@@ -2191,6 +2192,13 @@ adapt your own rendering.
 const dispose = host.settings.subscribe('chatTextScale', pct => setMyFontScale(pct / 100))
 ctx.onDispose(dispose)
 ```
+
+`'dock-new-chat-composer.v1'` is **Settings → Appearance → Layout → Dock composer
+in new chats**. `true` keeps the message box at the bottom of the redesigned
+main-window landing. `false` (the default) lets the app center it when there is
+enough room. The choice does not change established chats, the welcome screen
+setting, or floating and secondary composers. Set it only in response to an
+explicit user choice, not when a plugin registers or a theme changes.
 
 Arbitration: the allowlist above is closed. An unknown key or a value outside
 the key's type throws **synchronously** (`Unsupported desktop setting: …` /
