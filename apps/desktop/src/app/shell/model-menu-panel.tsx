@@ -13,6 +13,7 @@ import { $currentModelSource } from '@/store/session'
 
 import { LocalSetupMenuRow } from './local-setup-menu-row'
 import { ModelCatalogMenu } from './model-catalog-menu'
+import { ModelMenuEffort, useModelMenuEffortContribution } from './model-menu-effort'
 import { type ModelMenuHostProps, useModelMenuController } from './use-model-menu-controller'
 
 export { ModelMenuCloseContext } from './model-catalog-menu'
@@ -36,7 +37,8 @@ export function ModelMenuPanel({ onFollowDefaultModel, ...props }: ModelMenuPane
   const queryClient = useQueryClient()
   const view = useSessionView()
   const modelSource = useStore($currentModelSource)
-  const { activeSessionId, controller } = useModelMenuController(props)
+  const { activeSessionId, controller, defaultEffort, modelOptions } = useModelMenuController(props)
+  const effortContribution = useModelMenuEffortContribution()
   // Same condition as the pill's pin dot: a draft whose next session.create
   // ships the manual pick instead of the Settings default (#107410).
   const pinnedDraft = view.kind === 'primary' && !activeSessionId && modelSource === 'manual'
@@ -105,6 +107,16 @@ export function ModelMenuPanel({ onFollowDefaultModel, ...props }: ModelMenuPane
       gateway={gateway}
       header={<LocalSetupMenuRow />}
       includeMoa
+      interactiveHeader={
+        effortContribution && (
+          <ModelMenuEffort
+            catalog={modelOptions.data}
+            contribution={effortContribution}
+            controller={controller}
+            defaultEffort={defaultEffort}
+          />
+        )
+      }
       ownerConnectionId={ownerConnectionId}
       profile={profile}
       request={requestGateway}

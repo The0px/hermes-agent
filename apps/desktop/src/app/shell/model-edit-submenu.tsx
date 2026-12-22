@@ -36,6 +36,14 @@ export function checkedEffortChoice(effort: string, wire: string | undefined, ch
   return !choices.includes(effort) && wire && choices.includes(wire) ? wire : effort
 }
 
+export function effortChoiceLabel(
+  copy: ReturnType<typeof useI18n>['t']['shell']['modelOptions'],
+  value: ReasoningEffort,
+  clamp: ReturnType<typeof reasoningEffortClamp>
+): string {
+  return clamp?.effort === value ? `${copy[value]} (${copy.sendsOnRoute(copy[clamp.wire])})` : copy[value]
+}
+
 /** How "fast" is achieved for a given model — two different mechanisms:
  *  - `param`: the Anthropic/OpenAI `speed=fast` request parameter.
  *  - `variant`: a separate `…-fast` sibling model selected via the model field.
@@ -317,7 +325,7 @@ export function ModelOptionsContent({
                 onSelect={event => event.preventDefault()}
                 value={value}
               >
-                {clamp?.effort === value ? `${copy[value]} (${copy.sendsOnRoute(copy[clamp.wire])})` : copy[value]}
+                {effortChoiceLabel(copy, value, clamp)}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

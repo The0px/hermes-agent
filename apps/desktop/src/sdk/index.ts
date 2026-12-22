@@ -1578,6 +1578,12 @@ export {
   ModelMenuCloseContext,
   type ModelMenuController
 } from '@/app/shell/model-catalog-menu'
+/** Custom active-model effort controls above the composer's native catalog. */
+export {
+  MODEL_MENU_EFFORT_AREA,
+  type ModelMenuEffortContext,
+  type ModelMenuEffortContribution
+} from '@/app/shell/model-menu-effort'
 /** Per-model marks inside that same menu: register a `MODEL_MENU_ROW_AREA`
  *  data contribution whose `decorate({ provider, model, label })` returns
  *  `{ icon?, badge? }` (or `null`). Core paints the leading icon slot and a

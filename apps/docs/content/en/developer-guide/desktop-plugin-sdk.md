@@ -295,6 +295,7 @@ Import the area constants from the SDK; each area has its own `data` payload.
 | Theme | `THEMES_AREA` | `data` as a `DesktopTheme` |
 | Composer | `COMPOSER_AREAS.*` | render slots, or middleware / attachment providers |
 | Model menu rows | `MODEL_MENU_ROW_AREA` | `data: ModelMenuRowContribution` — a leading icon / trailing badge per model |
+| Model menu effort | `MODEL_MENU_EFFORT_AREA` | `data: ModelMenuEffortContribution` — a custom effort control above the native composer's model catalog |
 | Kanban card badges | `KANBAN_CARD_AREAS.badges` | `data: KanbanCardBadgeContribution` — short text labels per card, painted by the board |
 | Appearance settings | `APPEARANCE_AREAS.extra` | `render` — controls appended to Settings → Appearance |
 | Tool media | `TOOL_MEDIA_RENDERER_AREA` (`'transcript.toolMedia'`) | `data: { tools, render }` — draw the `MEDIA:` files your package's own tools produced ([Tool media renderers](#tool-media-renderers)) |
@@ -1019,6 +1020,69 @@ by a `MutationObserver` that located the rows in the menu's DOM and wrote mask
 images onto them. The same marks come from `decorate({ provider })` returning
 `{ icon: <img alt="" src={providerSvgDataUrl(provider)} /> }` — no DOM reads,
 and the row keeps working when the menu's markup changes.
+
+#### Combined model and effort controls
+
+Register `MODEL_MENU_EFFORT_AREA` (`'modelMenu.effort'`) to put a custom
+effort control in the same menu as the native model catalog in the native
+Desktop composer. Search, filters, favorites, model selection, and the separate
+effort pill remain available. This area does not run in detached pickers (such
+as a Kanban override) or browser-hosted Desktop. It doesn't replace the catalog
+or let a plugin switch models programmatically.
+
+`data.render` is a React function component receiving `ModelMenuEffortContext`:
+
+- `model` and `provider` identify the selection in the composer that opened the
+  menu, not the globally focused chat.
+- `choices` contains ordered `{ value, label }` pairs from the native effort
+  ladder, including localized labels for route-clamped choices. `none` is
+  first only if thinking can be turned off; `persistent` requires explicit
+  support. `selected` is the matched choice value, or `null` when no offered
+  choice matches. The control doesn't mount while the catalog or session effort
+  is unresolved, or when the model declares it doesn't support reasoning.
+- `setEffort(value)` starts the native edit for that composer. Call it from an
+  explicit user commit, not during rendering or preview. `false` means nothing
+  was dispatched (for example, the value isn't offered, is already selected, or
+  the callback no longer belongs to the current picker). `true` means an edit
+  started, not that the backend confirmed it. The native controller handles
+  the per-model preset, draft/session routing, deferred writes and rollback.
+
+For example, this opt-in plugin shows a compact select above model search. A
+slider could keep its preview in local React state and call `setEffort` only
+on Apply. Tab moves between search and the plugin's focusable controls; Escape
+still closes the model menu.
+
+```js
+import { MODEL_MENU_EFFORT_AREA } from '@hermes/plugin-sdk'
+import { jsx } from 'react/jsx-runtime'
+
+function EffortSelect({ choices, selected, setEffort }) {
+  return jsx('select', {
+    'aria-label': 'Reasoning effort',
+    value: selected ?? '',
+    onChange: event => setEffort(event.currentTarget.value),
+    children: [
+      ...(selected === null ? [jsx('option', { disabled: true, value: '', children: 'Choose effort' }, '')] : []),
+      ...choices.map(({ label, value }) => jsx('option', { value, children: label }, value))
+    ]
+  })
+}
+
+export default {
+  id: 'effort-select',
+  name: 'Effort select',
+  defaultEnabled: false,
+  register(ctx) {
+    ctx.register({ area: MODEL_MENU_EFFORT_AREA, id: 'select', data: { render: EffortSelect } })
+  }
+}
+```
+
+The first registered function component in registry order wins. If it returns
+`null`, fails to render, or is removed, the native catalog stays usable. Use the
+latest callback from the mounted component and don't retain it after the menu
+closes or the plugin unloads. No selectors, synthetic clicks, or gateway writes
+are needed in the plugin.
 
 #### Kanban card badges [#kanban-card-badges]
 

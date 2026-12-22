@@ -16,6 +16,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
+  type RefObject,
   useContext,
   useEffect,
   useMemo,
@@ -226,6 +227,8 @@ interface ModelCatalogMenuProps {
   footer?: ReactNode
   /** Rows above the search, outside the keyboard list (the local-setup offer). */
   header?: ReactNode
+  /** Optional controls above the search, reached by Tab from the search input. */
+  interactiveHeader?: ReactNode
   gateway?: HermesGateway
   /** Owner-routed RPC for catalog reads. Preferred over `gateway.request` so
    *  a tile's menu queries the session owner's backend, not chrome's. */
@@ -340,12 +343,61 @@ function CatalogGroupHeading({
   )
 }
 
+function headerTabStops(header: HTMLDivElement | null): HTMLElement[] {
+  return Array.from(
+    header?.querySelectorAll<HTMLElement>(
+      'button, input:not([type="hidden"]), select, textarea, a[href], [tabindex]'
+    ) ?? []
+  ).filter(control => control.tabIndex >= 0 && !control.matches(':disabled') && !control.closest('[hidden], [inert]'))
+}
+
+function ModelCatalogInteractiveHeader({
+  children,
+  headerRef,
+  searchRef
+}: {
+  children: ReactNode
+  headerRef: RefObject<HTMLDivElement | null>
+  searchRef: RefObject<HTMLInputElement | null>
+}) {
+  if (!children) {
+    return null
+  }
+
+  return (
+    <div
+      onKeyDown={event => {
+        if (event.key === 'Escape') {
+          return
+        }
+
+        // Radix owns menu navigation, but not the keys of a focused control.
+        event.stopPropagation()
+
+        if (event.key === 'Tab') {
+          event.preventDefault()
+          const controls = headerTabStops(event.currentTarget)
+          const index = controls.findIndex(control => control === event.target)
+          const next = index < 0 ? undefined : controls[index + (event.shiftKey ? -1 : 1)]
+          const target = next ?? searchRef.current
+
+          target?.focus()
+        }
+      }}
+      ref={headerRef}
+    >
+      {children}
+    </div>
+  )
+}
+
 export function ModelCatalogMenu({
   controller,
   footer,
   header,
   gateway,
   includeMoa = false,
+  interactiveHeader,
   ownerConnectionId,
   profile = 'default',
   request,
@@ -738,7 +790,22 @@ export function ModelCatalogMenu({
     window.setTimeout(() => searchRef.current?.focus(), 0)
   }
 
+  const interactiveHeaderRef = useRef<HTMLDivElement>(null)
+
   const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Tab') {
+      const controls = headerTabStops(interactiveHeaderRef.current)
+      const target = event.shiftKey ? controls.at(-1) : controls[0]
+
+      if (target) {
+        event.preventDefault()
+        event.stopPropagation()
+        target.focus()
+      }
+
+      return
+    }
+
     // Claim arrows and Enter from Radix so DOM focus stays in the input
     // and Enter commits the highlighted row without a DownArrow first.
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -766,6 +833,9 @@ export function ModelCatalogMenu({
   return (
     <>
       {header}
+      <ModelCatalogInteractiveHeader headerRef={interactiveHeaderRef} searchRef={searchRef}>
+        {interactiveHeader}
+      </ModelCatalogInteractiveHeader>
       <ModelPickerHeaderControls
         copy={pickerCopy}
         onFilterStateChange={changeFilterState}
