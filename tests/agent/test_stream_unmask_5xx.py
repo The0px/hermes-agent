@@ -44,6 +44,8 @@ def _make_call(api_kwargs, *, deltas_sent=False, api_mode="chat_completions"):
     call.deltas_were_sent = {"yes": deltas_sent}
     call.provider_tool_in_flight = {"yes": False}
     call._request_cancelled = {"value": False}
+    call.stream_attempt_lock = __import__("threading").Lock()
+    call.stream_attempt_state = {"current": 1, "cancelled": set(), "discarded_chunks": 0, "discarded_bytes": 0, "writer_tokens": {}}
     call._request_route = call._live_route()
     call._writer_token = None
     return call
@@ -116,3 +118,161 @@ def test_stream_5xx_probe_not_sent_once_request_cancelled(monkeypatch):
 
     assert call._unmask_server_error_with_nonstreaming(_StreamErr(500), 1) is False
     assert call.deltas == [] and call.agent._stream_5xx_probe_ts is None
+
+
+@pytest.mark.parametrize("mode", ["live", "replay"])
+def test_blocked_secondary_callback_still_publishes_attempt_local_receipt(mode):
+    """When primary sink accepts text and secondary sink blocks, attempt-local delivery accounting
+    must reflect accepted text BEFORE secondary unblocks, and must not duplicate after."""
+    import threading
+    from run_agent import AIAgent
+
+    agent = AIAgent(
+        api_key="test-key", base_url="https://openrouter.ai/api/v1", model="test/model",
+        quiet_mode=True, skip_context_files=True, skip_memory=True,
+    )
+    primary, secondary_entered, release_secondary = [], threading.Event(), threading.Event()
+    agent.stream_delta_callback = primary.append
+    agent._stream_callback = lambda _t: (secondary_entered.set(), release_secondary.wait(timeout=5))
+    call = h._StreamingCall.__new__(h._StreamingCall)
+    call.agent, call.stream_attempt_lock = agent, threading.Lock()
+    call.stream_attempt_state = {"current": 0, "cancelled": set(), "discarded_chunks": 0, "discarded_bytes": 0, "writer_tokens": {}}
+    call._request_cancelled, call._delivered_text_parts, call._pending_reconnect_marker = {"value": False}, [], None
+    call.result, call.provider_tool_in_flight, call.prompt_progress = {"partial_tool_names": []}, {"yes": False}, {"progress": None}
+    call.first_delta_fired, call.on_first_delta, call.deltas_were_sent = {"done": True}, None, {"yes": False}
+    call._quiet = lambda fn, *args: fn(*args)
+    call._start_stream_attempt()
+    resp = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="answer", reasoning_content=None, reasoning=None))])
+    target = (lambda: (call._claim_attempt_writer(1), call._emit_text("answer"))) if mode == "live" else (lambda: call._replay_final_response(resp, stream_attempt_id=1))
+    t = threading.Thread(target=target)
+    t.start()
+    try:
+        assert secondary_entered.wait(timeout=5)
+        assert primary == ["answer"] and call.deltas_were_sent["yes"] is True and call._delivered_visible_text() == "answer"
+        # Simulate /stop cancelling and superseding the writer while secondary callback is still blocked:
+        call._cancel_current_stream_attempt("interrupt")
+        assert agent._current_streamed_assistant_text == "answer"
+    finally:
+        release_secondary.set()
+    t.join(timeout=5)
+    assert not t.is_alive() and call._delivered_visible_text() == "answer"
+    assert agent._current_streamed_assistant_text == "answer"
+
+
+@pytest.mark.parametrize("mode", ["live", "replay"])
+@pytest.mark.parametrize("claim_replacement", [False, True])
+def test_reentrant_delivery_cannot_steal_originating_attempt_receipt(mode, claim_replacement):
+    """A synchronous reentrant _fire_stream_delta inside a primary callback (same writer or replacement)
+    must never consume the outer emission's attempt-local receipt."""
+    import threading
+    from run_agent import AIAgent
+
+    agent = AIAgent(
+        api_key="test-key", base_url="https://openrouter.ai/api/v1", model="test/model",
+        quiet_mode=True, skip_context_files=True, skip_memory=True,
+    )
+    primary = []
+
+    def _reentrant_cb(text):
+        primary.append(text)
+        if text == "original":
+            if claim_replacement:
+                agent._claim_stream_writer()
+            agent._fire_stream_delta("nested")
+
+    agent.stream_delta_callback = _reentrant_cb
+    call = h._StreamingCall.__new__(h._StreamingCall)
+    call.agent, call.stream_attempt_lock = agent, threading.Lock()
+    call.stream_attempt_state = {"current": 0, "cancelled": set(), "discarded_chunks": 0, "discarded_bytes": 0, "writer_tokens": {}}
+    call._request_cancelled, call._delivered_text_parts, call._pending_reconnect_marker = {"value": False}, [], None
+    call.result, call.provider_tool_in_flight, call.prompt_progress = {"partial_tool_names": []}, {"yes": False}, {"progress": None}
+    call.first_delta_fired, call.on_first_delta, call.deltas_were_sent = {"done": True}, None, {"yes": False}
+    call._quiet = lambda fn, *args: fn(*args)
+    call._start_stream_attempt()
+    if mode == "live":
+        call._claim_attempt_writer(1)
+        call._emit_text("original")
+    else:
+        resp = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="original", reasoning_content=None, reasoning=None))])
+        call._replay_final_response(resp, stream_attempt_id=1)
+    assert primary == ["original", "nested"]
+    assert call._delivered_visible_text() == "original"
+
+
+@pytest.mark.parametrize("mode", ["live", "replay"])
+@pytest.mark.parametrize("claim_replacement", [False, True])
+def test_cancel_between_primary_accept_and_shared_record_reconciles_history(mode, claim_replacement):
+    """Cancellation between primary callback return and _record_streamed_assistant_text must
+    reconcile accepted text into interrupt history when no replacement writer claimed the slate,
+    and must leave replacement history untouched when a replacement writer did claim."""
+    import threading
+    from run_agent import AIAgent
+    from agent.turn_api_call import handle_api_interrupt
+
+    agent = AIAgent(
+        api_key="test-key", base_url="https://openrouter.ai/api/v1", model="test/model",
+        quiet_mode=True, skip_context_files=True, skip_memory=True,
+    )
+    primary, at_record, proceed = [], threading.Event(), threading.Event()
+    orig_record = agent._record_streamed_assistant_text
+
+    def _barrier_record(text, **kw):
+        if text == "answer":
+            at_record.set()
+            proceed.wait(timeout=5)
+        return orig_record(text, **kw)
+
+    agent._record_streamed_assistant_text = _barrier_record
+    agent.stream_delta_callback = primary.append
+    call = h._StreamingCall.__new__(h._StreamingCall)
+    call.agent, call.stream_attempt_lock = agent, threading.Lock()
+    call.stream_attempt_state = {"current": 0, "cancelled": set(), "discarded_chunks": 0, "discarded_bytes": 0, "writer_tokens": {}}
+    call._request_cancelled, call._delivered_text_parts, call._pending_reconnect_marker = {"value": False}, [], None
+    call.result, call.provider_tool_in_flight, call.prompt_progress = {"partial_tool_names": []}, {"yes": False}, {"progress": None}
+    call.first_delta_fired, call.on_first_delta, call.deltas_were_sent = {"done": True}, None, {"yes": False}
+    call._attempt_stream_response, call.clients = None, SimpleNamespace(close_once=lambda _r: None)
+    call._quiet = lambda fn, *args: fn(*args)
+    call._start_stream_attempt()
+    resp = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="answer", reasoning_content=None, reasoning=None))])
+    target = (lambda: (call._claim_attempt_writer(1), call._emit_text("answer"))) if mode == "live" else (lambda: call._replay_final_response(resp, stream_attempt_id=1))
+    t = threading.Thread(target=target)
+    t.start()
+    try:
+        assert at_record.wait(timeout=5)
+        call._cancel_request("stream_interrupt_abort")
+        if claim_replacement:
+            agent._claim_stream_writer()
+            agent._fire_stream_delta("replacement")
+    finally:
+        proceed.set()
+    t.join(timeout=5)
+    assert not t.is_alive()
+    import time
+    messages = []
+    verdict = handle_api_interrupt(
+        agent, _retry=SimpleNamespace(redirect_restart=False), thinking_spinner=None,
+        messages=messages, conversation_history=[], api_start_time=time.monotonic(),
+        interrupted=False, final_response="",
+    )
+    if claim_replacement:
+        assert verdict.final_response == "replacement"
+        assert messages[-1]["content"] == "replacement"
+    else:
+        assert verdict.final_response == "answer"
+        assert messages[-1]["content"] == "answer"
+
+
+def test_suppressed_tool_text_preserves_inline_reasoning():
+    """Tool-call text suppression must still forward split <think> reasoning to the reasoning sink."""
+    from run_agent import AIAgent
+
+    agent = AIAgent(
+        api_key="test-key", base_url="https://openrouter.ai/api/v1", model="test/model",
+        quiet_mode=True, skip_context_files=True, skip_memory=True,
+    )
+    reasoning = []
+    agent.reasoning_callback = reasoning.append
+    agent._claim_stream_writer()
+    out = agent._scrub_active_stream_delta("<thi") + agent._scrub_active_stream_delta("nk>working</think>reply")
+    assert out == "reply"
+    assert reasoning == ["working"]
