@@ -108,23 +108,6 @@ describe('Appearance overview composer autopredict', () => {
 })
 
 describe('Appearance overview flattened settings', () => {
-  it('uses the same new-chat docking preference as the SDK', () => {
-    renderOverview()
-    const toggle = screen.getByRole('switch', { name: 'Dock composer in new chats' })
-    const key = 'dock-new-chat-composer.v1'
-
-    try {
-      expect(toggle.getAttribute('aria-checked')).toBe('false')
-      fireEvent.click(toggle)
-      expect(desktopSettings.get(key)).toBe(true)
-      expect(localStorage.getItem(`hermes.desktop.${key}`)).toBe('true')
-      act(() => desktopSettings.set(key, false))
-      expect(toggle.getAttribute('aria-checked')).toBe('false')
-    } finally {
-      act(() => desktopSettings.set(key, false))
-    }
-  })
-
   it('shows Text, Chat, Layout and this-device groups and their controls on first render', () => {
     const { container } = renderOverview()
     const { groups } = appearanceAdvancedCopy('en')
@@ -168,6 +151,23 @@ describe('Appearance overview flattened settings', () => {
 
     for (const entry of appearanceSearchEntries(en, 'en', true)) {
       expect(container.ownerDocument.getElementById(settingElementId(entry.target.setting!)), entry.label).not.toBeNull()
+    }
+  })
+
+  it('uses the same new-chat docking preference as the SDK', () => {
+    const { container } = renderOverview()
+    const toggle = within(container).getByRole('switch', { name: 'Dock composer in new chats' })
+    const key = 'dock-new-chat-composer.v1'
+
+    try {
+      expect(toggle.getAttribute('aria-checked')).toBe('false')
+      fireEvent.click(toggle)
+      expect(desktopSettings.get(key)).toBe(true)
+      expect(localStorage.getItem(`hermes.desktop.${key}`)).toBe('true')
+      act(() => desktopSettings.set(key, false))
+      expect(toggle.getAttribute('aria-checked')).toBe('false')
+    } finally {
+      act(() => desktopSettings.set(key, false))
     }
   })
 
