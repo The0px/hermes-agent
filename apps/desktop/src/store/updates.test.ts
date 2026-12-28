@@ -1385,28 +1385,74 @@ describe('applyBackendUpdate recovery', () => {
     expect(getActionStatusSpy).toHaveBeenCalledTimes(3)
   })
 
-  it('restores the fixed action deadline after reconnecting', async () => {
+  it.each([210_000, 285_000])('keeps following a quiet update when HTTP returns at %i ms', async backAt => {
+    const actionId = 'c'.repeat(32)
+    const started = Date.now()
+    updateHermesSpy.mockResolvedValue({ ok: true, name: 'hermes-update', action_id: actionId })
+    getActionStatusSpy.mockImplementation(async () => {
+      const elapsed = Date.now() - started
+      if (elapsed >= 30_000 && elapsed < backAt) {
+        throw new Error('502')
+      }
+      // A restarted backend may not know about the detached updater until its receipt arrives.
+      const complete = elapsed >= 398_000
+      return {
+        running: elapsed < 30_000,
+        exit_code: complete ? 0 : null,
+        lines: [],
+        action_id: elapsed < 30_000 || complete ? actionId : undefined
+      }
+    })
+
+    const result = applyBackendUpdate()
+    await vi.advanceTimersByTimeAsync(390_000)
+    expect($backendUpdateApply.get()).toMatchObject({ applying: true, stage: 'pull' })
+    await vi.advanceTimersByTimeAsync(10_000)
+    await expect(result).resolves.toMatchObject({ ok: true })
+    expect(updateHermesSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([true, false])('bounds a stalled identified update (intermittent outage: %s)', async intermittent => {
+    const started = Date.now()
+    updateHermesSpy.mockResolvedValue({ ok: true, name: 'hermes-update', action_id: 'a'.repeat(32) })
+    getActionStatusSpy.mockImplementation(async () => {
+      const elapsed = Date.now() - started
+      if (elapsed >= 15_000 && (!intermittent || elapsed % 120_000 >= 15_000)) {
+        throw new Error('502')
+      }
+      return { running: true, exit_code: null, lines: ['building'] }
+    })
+
+    const result = applyBackendUpdate()
+    // One continuous outage gets at most six minutes from the first failure.
+    // Several outages share six extra minutes from the last progress at 1.5 s.
+    await vi.advanceTimersByTimeAsync(intermittent ? 720_000 : 373_500)
+    expect($backendUpdateApply.get().applying).toBe(true)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect($backendUpdateApply.get().stage).toBe('error')
+    await expect(result).resolves.toMatchObject({ ok: false, error: 'apply-failed' })
+  })
+
+  it.each([0, 2000])('restores the fixed action deadline after reconnecting (reply delay: %i ms)', async delay => {
     updateHermesSpy.mockResolvedValue({ action_id: 'a'.repeat(32), ok: true, name: 'hermes-update', pid: 1 })
-
-    const running = {
-      exit_code: null,
-      lines: ['still running'],
-      name: 'hermes-update',
-      pid: 1,
-      running: true
-    }
-
+    const running = { exit_code: null, lines: ['still running'], name: 'hermes-update', pid: 1, running: true }
     for (let attempt = 0; attempt < 119; attempt += 1) {
       getActionStatusSpy.mockResolvedValueOnce(running)
     }
-
-    getActionStatusSpy.mockRejectedValueOnce(new Error('ECONNRESET')).mockResolvedValue(running)
+    getActionStatusSpy
+      .mockRejectedValueOnce(new Error('ECONNRESET'))
+      .mockImplementationOnce(async () => {
+        if (delay) {
+          await new Promise(resolve => setTimeout(resolve, delay))
+        }
+        return running
+      })
+      .mockResolvedValue(running)
 
     const promise = applyBackendUpdate()
-    await vi.advanceTimersByTimeAsync(6 * 60 * 1000 + 1500)
-
-    await expect(promise).resolves.toMatchObject({ error: 'apply-failed', ok: false })
+    await vi.advanceTimersByTimeAsync(delay ? 362_000 : 361_500)
     expect($backendUpdateApply.get().stage).toBe('error')
+    await expect(promise).resolves.toMatchObject({ error: 'apply-failed', ok: false })
   })
 
   it('follows an update that outlives the restart of the backend that started it (#171109)', async () => {

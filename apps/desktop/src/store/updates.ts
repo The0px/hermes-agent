@@ -1311,18 +1311,46 @@ const isLiveWait = (polled: BackendPollStatus): boolean => Boolean(polled.waitin
 const isReplacedAction = (ctx: BackendFollowContext, polled: BackendPollStatus): boolean =>
   Boolean(ctx.actionId && polled.action_id && polled.action_id !== ctx.actionId)
 
+// Identified updates share one extra inactivity window across all gateway outages.
+function backendUpdateClock(actionId?: string) {
+  let deadline = Date.now() + BACKEND_ACTION_MAX_MS
+  let remaining = actionId ? BACKEND_ACTION_MAX_MS : 0
+  let progress = ''
+  return {
+    offlineSince: null as number | null,
+    lastFailedAt: 0,
+    get deadline() {
+      if (this.offlineSince === null) {
+        return deadline
+      }
+      return actionId
+        ? Math.min(deadline + remaining, this.offlineSince + BACKEND_ACTION_MAX_MS)
+        : this.offlineSince + BACKEND_RETURN_MAX_MS
+    },
+    answered(status: BackendPollStatus) {
+      const output = updateProgress(status)
+      if (output !== progress || ((status.running || status.cancelling) && isLiveWait(status))) {
+        deadline = Date.now() + BACKEND_ACTION_MAX_MS
+      } else if (this.offlineSince !== null) {
+        const paused = Math.min(remaining, Math.max(0, this.lastFailedAt - this.offlineSince))
+        deadline += paused
+        remaining -= paused
+      }
+      progress = output
+      this.offlineSince = null
+    }
+  }
+}
+
 async function followBackendUpdate(
   ctx: BackendFollowContext,
   cancelGen = backendWaitCancelGeneration()
 ): Promise<DesktopUpdateApplyResult> {
   let last: BackendPollStatus | null = null
-  let actionDeadline = Date.now() + BACKEND_ACTION_MAX_MS
-  let deadline = actionDeadline
-  let reconnecting = false
-  let progress = ''
+  const clock = backendUpdateClock(ctx.actionId)
   let observedCancel = isBackendCancelPendingExit(ctx.actionId)
 
-  while (Date.now() < deadline) {
+  while (Date.now() < clock.deadline) {
     await waitForBackendPollTick(BACKEND_ACTION_POLL_MS)
     if (isBackendFollowCancelled(cancelGen)) { return CANCELLED_RESULT }
 
@@ -1330,9 +1358,9 @@ async function followBackendUpdate(
     if (isBackendFollowCancelled(cancelGen)) { return CANCELLED_RESULT }
 
     if (polled === null) {
-      if (!reconnecting) {
-        reconnecting = true
-        deadline = Date.now() + BACKEND_RETURN_MAX_MS
+      clock.lastFailedAt = Date.now()
+      if (clock.offlineSince === null) {
+        clock.offlineSince = clock.lastFailedAt
         setBackendApplyStage('restart', 'updates.applyStatus.restarting')
       }
       continue
@@ -1345,21 +1373,15 @@ async function followBackendUpdate(
     }
 
     last = polled
-    if (updateProgress(last) !== progress) { actionDeadline = Date.now() + BACKEND_ACTION_MAX_MS }
-    progress = updateProgress(last)
-    // It answers again, so the wait for its return is over, even when the restarted backend no
-    // longer tracks the running updater and reports neither "running" nor a result.
-    deadline = actionDeadline
-    if (reconnecting) {
-      reconnecting = false
+    if (clock.offlineSince !== null) {
       setBackendApplyStage('pull', 'updates.applyStatus.pulling')
     }
+    clock.answered(last)
     if (last.cancelling) { observedCancel = true }
     ingestBackendActionStatus(last)
     ingestBackendWaitStatus(last)
 
     if (last.running || last.cancelling) {
-      if (isLiveWait(last)) { deadline = actionDeadline = Date.now() + BACKEND_ACTION_MAX_MS }
       continue
     }
 
@@ -1378,7 +1400,7 @@ async function followBackendUpdate(
 
   return failBackendApply(
     {
-      shown: translateNow(reconnecting ? 'updates.applyStatus.noReturn' : 'updates.applyStatus.failed'),
+      shown: translateNow(clock.offlineSince === null ? 'updates.applyStatus.failed' : 'updates.applyStatus.noReturn'),
       result: 'Backend update failed.'
     },
     last,
